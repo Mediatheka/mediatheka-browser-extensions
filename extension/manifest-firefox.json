@@ -1,0 +1,68 @@
+{
+    "manifest_version": 2,
+    "name": "Mediatheka",
+    "description": "Subscribe to, request and follow YouTube channels, archive videos on your Mediatheka server and send it YouTube cookies.",
+    "version": "2026.12.2",
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "firefox@mediatheka.eu",
+            "strict_min_version": "140.0",
+            "data_collection_permissions": {
+                "required": [
+                    "authenticationInfo",
+                    "browsingActivity",
+                    "websiteContent"
+                ]
+            }
+        },
+        "gecko_android": {
+            "strict_min_version": "142.0"
+        }
+    },
+    "icons": {
+        "16": "images/archivar-16.png",
+        "32": "images/archivar-32.png",
+        "48": "images/archivar-48.png",
+        "96": "images/archivar-96.png",
+        "128": "images/archivar-128.png"
+    },
+    "browser_action": {
+        "default_icon": {
+            "16": "images/archivar-16.png",
+            "32": "images/archivar-32.png",
+            "48": "images/archivar-48.png",
+            "96": "images/archivar-96.png",
+            "128": "images/archivar-128.png"
+        },
+        "default_popup": "popup.html"
+    },
+    "options_ui": {
+        "page": "settings.html",
+        "open_in_tab": true
+    },
+    "permissions": [
+        "storage",
+        "activeTab"
+    ],
+    "content_scripts": [
+        {
+            "matches": [
+                "https://www.youtube.com/*",
+                "https://m.youtube.com/*"
+            ],
+            "js": [
+                "script.js"
+            ]
+        }
+    ],
+    "background": {
+        "scripts": [
+            "background.js"
+        ]
+    },
+    "optional_permissions": [
+        "cookies",
+        "http://*/*",
+        "https://*/*"
+    ]
+}

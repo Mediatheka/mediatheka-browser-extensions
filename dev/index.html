@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mediatheka extension — button states</title>
+<style>
+	body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #e9e9e9; color: #111; }
+	h1 { font-size: 18px; } h2 { font-size: 14px; margin: 20px 0 6px; }
+	.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+	iframe { width: 100%; border: 1px solid #0002; border-radius: 8px; background: #fff; }
+	p { max-width: 90ch; }
+</style>
+</head>
+<body>
+<h1>Mediatheka extension — buttons on YouTube</h1>
+<p>Every button and menu is drawn by the extension's own <code>extension/script.js</code> (working copy); only the server answers are canned. The grey circle, channel name and black Subscribe button stand in for YouTube. Left light, right dark. Each row is one situation on a video page; a button that has nothing to offer is absent. The buttons work: a click shows the next state, a reload resets it. Step by step: <a href="play.html?step=1">play.html</a>.</p>
+<h2>One saved server — each button is the action itself</h2>
+<div class="pair"><iframe height="600" src="frame.html?set=one"></iframe><iframe height="600" src="frame.html?set=one&theme=dark"></iframe></div>
+<h2>Three saved servers — each button counts n of m and opens a menu</h2>
+<div class="pair"><iframe height="430" src="frame.html?set=several"></iframe><iframe height="430" src="frame.html?set=several&theme=dark"></iframe></div>
+<h2>Follow menu — seven servers, one per state</h2>
+<div class="pair"><iframe height="400" src="frame.html?set=menu&menu=follow"></iframe><iframe height="400" src="frame.html?set=menu&menu=follow&theme=dark"></iframe></div>
+<h2>Subscribe menu</h2>
+<div class="pair"><iframe height="400" src="frame.html?set=menu&menu=subscribe"></iframe><iframe height="400" src="frame.html?set=menu&menu=subscribe&theme=dark"></iframe></div>
+<h2>Archive menu</h2>
+<div class="pair"><iframe height="400" src="frame.html?set=menu&menu=video"></iframe><iframe height="400" src="frame.html?set=menu&menu=video&theme=dark"></iframe></div>
+</body>
+</html>

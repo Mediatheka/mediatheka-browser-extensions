@@ -1,0 +1,29 @@
+name: Check extensions
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run lint
+      - run: npx prettier --check 'extension/**/*.js'
+      - run: node scripts/test_extension.cjs
+      - run: node scripts/test_popup.cjs
+      - run: node scripts/test_cookie_sync.cjs
+      - run: python3 scripts/test_cookie.py
+      - run: python3 scripts/test_release.py
+      - run: python3 scripts/release.py
+      - run: python3 scripts/desktop.py chrome

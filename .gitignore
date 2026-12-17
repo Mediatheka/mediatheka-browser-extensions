@@ -1,0 +1,10 @@
+# linked or copied real manifest
+extension/manifest.json
+
+# release builds
+release/*
+dist/
+__pycache__/
+
+# JavaScript stuff
+node_modules

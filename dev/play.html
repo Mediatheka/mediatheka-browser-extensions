@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Button flow</title>
+<style>
+	/* Stand-in for YouTube's page: only enough of its look to judge the buttons against. */
+	html { font-family: Roboto, Arial, sans-serif; background: #fff; color: #0f0f0f; }
+	html[dark] { background: #0f0f0f; color: #f1f1f1; }
+	body { margin: 0; padding: 16px; }
+	/* Drag the lower right corner to narrow the row, as a narrow YouTube window would. */
+	.stage { display: flex; align-items: center; min-height: 60px; margin: 8px 0 24px; padding: 8px; resize: horizontal; overflow: hidden; outline: 1px dashed #8886; max-width: 100%; box-sizing: border-box; }
+	.stage > .avatar, .stage > .yt { flex: none; }
+	.stage > .owner { white-space: nowrap; }
+	.avatar { width: 40px; height: 40px; border-radius: 50%; background: #8884; margin-right: 12px; }
+	.owner { font-size: 16px; font-weight: 500; margin-right: 16px; line-height: 1.2; }
+	.owner small { display: block; font-size: 12px; font-weight: 400; opacity: .7; }
+	.yt { height: 40px; padding: 0 16px; border: 0; border-radius: 20px; font: 500 14px/40px Roboto, Arial, sans-serif; background: #0f0f0f; color: #fff; }
+	html[dark] .yt { background: #f1f1f1; color: #0f0f0f; }
+	.panel { font: 13px/1.5 system-ui, sans-serif; border-top: 1px solid #8884; padding-top: 12px; margin-top: 150px; }
+	.panel label { margin-right: 14px; white-space: nowrap; }
+	table { border-collapse: collapse; margin-top: 10px; }
+	th, td { text-align: left; padding: 3px 12px 3px 0; font-weight: 400; }
+	th { opacity: .65; }
+	td button { font: inherit; }
+	#log { margin-top: 10px; opacity: .8; min-height: 6em; white-space: pre-line; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<div class="panel">
+	<div>
+		<label>Servers <select id="count"><option>1</option><option>2</option><option>3</option></select></label>
+		<label>Page <select id="page"><option value="video">Video page</option><option value="channel">Channel page</option></select></label>
+		<label>Theme <select id="theme"><option>light</option><option>dark</option></select></label>
+		<label>Server answers after <select id="delay"><option value="0">0 ms</option><option value="400" selected>400 ms</option><option value="2000">2 s</option></select></label>
+		<button id="reset">Reset</button>
+	</div>
+	<table id="state"></table>
+	<div id="log"></div>
+</div>
+<script>
+	const $ = id => document.getElementById(id);
+	// Only this demo's own keys; other pages of this origin keep theirs.
+	const clearDemo = () => Object.keys(sessionStorage).filter(key => key === 'servers' || key === 'step' || key.startsWith('shown:')).forEach(key => sessionStorage.removeItem(key));
+	const names = ['Home', 'Test', 'archive.example.com'];
+	const fresh = () => names.map((name, index) => ({
+		id: 'abc'[index], name, active: index === 0,
+		role: 'administrator', reach: 'ok', channel: 'absent', subscribed: false, followed: false, requested: false, video: 'absent',
+	}));
+	// The pretend server survives a reload, like a real one; Reset starts over.
+	let servers = JSON.parse(sessionStorage.getItem('servers') || 'null') || fresh();
+	const shown = () => servers.slice(0, Number($('count').value));
+	const binding = s => ({ id: s.id, generation: 1, mode: 'token', baseUrl: 'https://' + s.id + '.example.com/', accountId: s.role });
+	const errors = {
+		'signed out': 'Sign in again',
+		'tab closed': 'The saved Mediatheka tab is closed; reopen it',
+		offline: 'Could not connect to server',
+	};
+	// Reports what happens to the demo server's access log (the request itself is the record; it answers 404).
+	function report(event, detail = {}) {
+		const query = new URLSearchParams({ step: new URLSearchParams(location.search).get('step') || '-', event, ...detail });
+		new Image().src = 'log?' + query;
+	}
+	const snapshot = () => shown().map(s => s.name + ':' + [s.role, s.reach, s.channel, s.subscribed ? 'subscribed' : '', s.followed ? 'followed' : '', s.requested ? 'requested' : '', 'video-' + s.video].filter(Boolean).join(',')).join(' | ');
+	function log(text) {
+		report('server', { text, state: snapshot() });
+		const lines = ($('log').textContent + '\n' + text).trim().split('\n').slice(-6);
+		$('log').textContent = lines.join('\n');
+	}
+	function answer(message) {
+		if (message.type === 'serverNames') return { success: true, value: shown().map(({ id, name, active }) => ({ id, name, active })) };
+		// As in the background script: one default per kind, entries only for what differs from it.
+		if (message.type === 'shownState') {
+			const state = JSON.parse(sessionStorage.getItem('shown:' + message.kind + message.target) || sessionStorage.getItem('shown:' + message.kind) || 'null');
+			return { success: true, value: state && { ...state, several: shown().length > 1 } };
+		}
+		if (message.type === 'rememberState') {
+			const usual = message.value.hidden || ['Subscribe', 'Request channel', 'Archive'].includes(message.value.label) || / 0\/\d+$/.test(message.value.label);
+			sessionStorage.removeItem('shown:' + message.kind + message.target);
+			sessionStorage.setItem('shown:' + message.kind + (usual ? '' : message.target), JSON.stringify(message.value));
+			return { success: true, value: null };
+		}
+		if (message.type === 'openSettings') { log('the extension settings open, where you sign in'); return { success: true, value: null }; }
+		const s = servers.find(server => server.id === (message.server || servers.find(one => one.active).id));
+		if (errors[s.reach]) return { success: false, value: { message: errors[s.reach] } };
+		const admin = s.role === 'administrator';
+		switch (message.type) {
+			case 'getChannel':
+				return { success: true, value: {
+					binding: binding(s), can_manage_app: admin, channel_subscribed: s.subscribed,
+					channel_missing: s.channel === 'absent', request_pending: s.requested && s.channel === 'absent', channel_followed: s.followed,
+				} };
+			case 'getVideo':
+				return { success: true, value: {
+					binding: binding(s), can_manage_app: admin,
+					queued: s.video === 'queued',
+					link: s.video === 'held' ? 'https://' + s.id + '.example.com/video/abcdefghijk' : undefined,
+				} };
+			// As on the real server: the administrator who subscribes also follows.
+			case 'adminSubscribe': s.subscribed = true; s.channel = 'indexed'; s.followed = true; break;
+			case 'adminUnsubscribe': s.subscribed = false; break;
+			case 'follow': s.followed = true; break;
+			case 'unfollow': s.followed = false; break;
+			case 'request': s.requested = true; log(s.name + ' ← ' + message.type); draw(); return { success: true, value: { result: 'created' } };
+			case 'download':
+				if (!admin) return { success: false, value: { message: 'Administrator required for downloads' } };
+				s.video = 'queued'; break;
+		}
+		log(s.name + ' ← ' + message.type);
+		draw();
+		return { success: true, value: {} };
+	}
+	window.chrome = window.browser = {
+		// Only questions to a server take time; the extension answers the others itself.
+		runtime: { sendMessage: message => new Promise(resolve => setTimeout(() => resolve(answer(message)), /^(serverNames|shownState|rememberState)$/.test(message.type) ? 0 : Number($('delay').value))) },
+		storage: { onChanged: { addListener() {} } },
+	};
+</script>
+<script src="../extension/script.js"></script>
+<script>
+	// The buttons and menus come from the extension's own functions; this page only plays the server.
+	// The page is not a YouTube watch page; the Archive button belongs to this pretend video.
+	currentVideoId = () => 'abcdefghijk';
+	function stage() {
+		closeServerMenu(false);
+		const box = $('stage');
+		box.innerHTML = '<span class="avatar"></span><span class="owner">Channel name<small>1.2M subscribers</small></span><button class="yt">Subscribe</button>';
+		for (const kind of ['follow', 'subscribe']) {
+			const channel = buildChannelButtonDiv();
+			channel.append(buildPill(kind, '@channel', ''));
+			box.append(channel);
+		}
+		if ($('page').value === 'video') box.append(buildVideoButton('abcdefghijk'));
+		refreshServers();
+	}
+	// The stage is resized by dragging, which the window does not notice.
+	new ResizeObserver(() => fitSoon()).observe($('stage'));
+	function select(server, key, options) {
+		const element = document.createElement('select');
+		for (const option of options) element.add(new Option(option));
+		element.value = server[key];
+		element.onchange = () => { server[key] = element.value;
+			// As on the real server: approving a request makes its requester follow the channel.
+			if (key === 'channel' && element.value === 'indexed' && server.requested) { server.followed = true; server.requested = false; } report('set', { server: server.name, key, value: element.value }); draw(); refreshServers(); };
+		return element;
+	}
+	function draw() {
+		sessionStorage.setItem('servers', JSON.stringify(servers));
+		const table = $('state');
+		table.innerHTML = '<tr><th>Server</th><th>Your account</th><th>Reachable</th><th>Channel on server</th><th>Subscribed</th><th>You follow</th><th>You requested</th><th>Video on server</th><th></th></tr>';
+		for (const s of shown()) {
+			const row = table.insertRow();
+			row.insertCell().textContent = s.name + (s.active ? ' (active)' : '');
+			row.insertCell().append(select(s, 'role', ['administrator', 'user']));
+			row.insertCell().append(select(s, 'reach', ['ok', 'signed out', 'tab closed', 'offline']));
+			row.insertCell().append(select(s, 'channel', ['absent', 'indexed']));
+			row.insertCell().textContent = s.subscribed ? 'yes' : 'no';
+			row.insertCell().textContent = s.followed ? 'yes' : 'no';
+			const asked = document.createElement('select');
+			for (const option of ['no', 'yes']) asked.add(new Option(option));
+			asked.value = s.requested ? 'yes' : 'no';
+			asked.onchange = () => { s.requested = asked.value === 'yes'; report('set', { server: s.name, key: 'requested', value: asked.value }); draw(); refreshServers(); };
+			row.insertCell().append(asked);
+			row.insertCell().append(select(s, 'video', ['absent', 'queued', 'held']));
+			const cell = row.insertCell();
+			if (!s.active) {
+				const make = document.createElement('button');
+				make.textContent = 'Make active';
+				make.onclick = () => { servers.forEach(other => (other.active = other === s)); draw(); refreshServers(); };
+				cell.append(make);
+			}
+		}
+	}
+	$('count').onchange = () => { report('set', { key: 'servers', value: $('count').value }); draw(); refreshServers(); };
+	for (const id of ['page', 'theme', 'delay']) $(id).addEventListener('change', () => report('set', { key: id, value: $(id).value }));
+	// What the buttons show when clicked, and what they show once things settle.
+	const shownLabels = () => Array.from($('stage').querySelectorAll('button[data-type]')).map(b => b.dataset.type + '=' + b.textContent + (b.parentElement.style.display === 'none' ? '(hidden)' : '') + (b.style.opacity ? '(busy)' : '')).join(' ');
+	$('stage').addEventListener('click', e => {
+		const pill = e.target.closest('button');
+		if (!pill) return;
+		report('click', { button: pill.dataset.type || 'youtube', label: pill.textContent, menu: String(Boolean(openMenu)) });
+		setTimeout(() => report('shows', { buttons: shownLabels(), menu: String(Boolean(openMenu)) }), Number($('delay').value) * 2 + 300);
+	}, true);
+	addEventListener('load', () => setTimeout(() => report('loaded', { buttons: shownLabels(), window: innerWidth + 'x' + innerHeight, dark: String(matchMedia('(prefers-color-scheme: dark)').matches) }), Number($('delay').value) + 300));
+	$('page').onchange = stage;
+	$('theme').onchange = () => { document.documentElement.toggleAttribute('dark', $('theme').value === 'dark'); closeServerMenu(false); };
+	$('reset').onclick = () => { clearDemo(); servers = fresh(); pendingRequests.clear(); $('log').textContent = ''; draw(); stage(); };
+	// ?step=N shows one decision at a time: fixed settings, and only the table columns that matter.
+	const steps = {
+		1: { title: 'Step 1 — channel button, administrator: Subscribe and Unsubscribe', page: 'channel', role: 'administrator', columns: [0, 4] },
+		2: { title: 'Step 2 — channel button, user: Request channel, Request pending, Follow, Unfollow', page: 'channel', role: 'user', columns: [0, 3, 5, 6] },
+		3: { title: 'Step 3 — waiting and errors', page: 'channel', role: 'administrator', delay: '2000', columns: [0, 2, 4] },
+		4: { title: 'Step 4 — Archive button beside it', page: 'video', role: 'administrator', columns: [0, 1, 7] },
+		5: { title: 'Step 5 — several servers: chevron and menu', page: 'video', role: 'administrator', count: '3', columns: [0, 1, 4, 7, 8] },
+		6: { title: 'Step 6 — menu entries that cannot act', page: 'video', role: 'administrator', count: '3', columns: [0, 1, 2, 8] },
+		8: { title: 'Step 8 — separate Follow and Subscribe buttons', page: 'video', role: 'administrator', columns: [0, 1, 3, 4, 5, 6, 7] },
+		7: { title: 'Step 7 — dark theme', page: 'video', role: 'administrator', count: '3', theme: 'dark', columns: [0, 1, 2, 4, 7, 8] },
+	};
+	const number = Number(new URLSearchParams(location.search).get('step'));
+	const step = steps[number];
+	if (step) {
+		if (sessionStorage.getItem('step') !== String(number)) { clearDemo(); servers = fresh(); for (const s of servers) s.role = step.role; }
+		sessionStorage.setItem('step', String(number));
+		$('page').value = step.page;
+		if (step.count) $('count').value = step.count;
+		if (step.delay) $('delay').value = step.delay;
+		if (step.theme) { $('theme').value = step.theme; document.documentElement.setAttribute('dark', ''); }
+		const heading = document.createElement('p');
+		heading.style.cssText = 'font: 600 15px system-ui, sans-serif; margin: 0 0 12px';
+		heading.textContent = step.title;
+		const nav = document.createElement('span');
+		nav.style.cssText = 'font-weight: 400; margin-left: 16px';
+		for (const [n, text] of [[number - 1, '← back'], [number + 1, 'next →']]) {
+			if (!steps[n]) continue;
+			const link = document.createElement('a');
+			link.href = '?step=' + n;
+			link.textContent = text;
+			nav.append(link, ' ');
+		}
+		heading.append(nav);
+		document.body.prepend(heading);
+		for (const label of document.querySelectorAll('.panel label')) label.hidden = true;
+		const style = document.createElement('style');
+		style.textContent = Array.from({ length: 9 }, (_, i) => i).filter(i => !step.columns.includes(i))
+			.map(i => '#state th:nth-child(' + (i + 1) + '), #state td:nth-child(' + (i + 1) + ') { display: none; }').join('');
+		document.head.append(style);
+		const resetFresh = fresh;
+		$('reset').onclick = () => { clearDemo(); servers = resetFresh(); for (const s of servers) s.role = step.role; pendingRequests.clear(); $('log').textContent = ''; draw(); stage(); };
+	}
+	draw();
+	stage();
+</script>
+</body>
+</html>

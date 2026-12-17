@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mediatheka</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="popup">
+<main class="container">
+    <header class="row">
+        <a id="server-url" target="_blank" rel="noopener noreferrer"><img src="images/archivar-48.png" alt="">Mediatheka</a>
+        <button type="button" id="open-settings" class="icon" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M4.9 4.9l2.8 2.8m8.6 8.6 2.8 2.8M4.9 19.1l2.8-2.8m8.6-8.6 2.8-2.8"/></svg></button>
+    </header>
+    <div id="empty" hidden>
+        <p>No server saved yet.</p>
+        <button type="button" id="setup" class="primary">Open settings</button>
+    </div>
+    <div id="connected" hidden>
+        <select id="server" aria-label="Server"></select>
+        <div class="row">
+            <span id="account-status" class="grow" aria-live="polite"></span>
+            <span id="account-role" class="muted"></span>
+            <button type="button" id="status-icon" class="icon" title="Check connection" aria-label="Check connection. Not checked"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path class="check" d="m8 12 3 3 5-6"/><path class="cross" d="m9 9 6 6m0-6-6 6"/></svg></button>
+        </div>
+        <div id="session-actions" class="row">
+            <button type="button" id="open-login" title="Open the Mediatheka sign-in">Sign in</button>
+            <button type="button" id="logout-session" hidden title="Sign out of Mediatheka">Sign out</button>
+        </div>
+        <div id="cookies" hidden class="row">
+            <span class="grow">YouTube cookies <span id="cookie-status" class="muted"></span></span>
+            <button type="button" id="send-cookies" title="Send YouTube cookies to this server now">Send</button>
+        </div>
+    </div>
+    <div id="page-connect" hidden class="row">
+        <span id="page-label" class="grow">This tab is Mediatheka at <span id="page-base"></span></span>
+        <span id="connect-page-effect" hidden>Allows access to this server and makes it the active server.</span>
+        <button type="button" id="connect-page" class="primary" title="Allow access to this server and make it active" aria-describedby="page-label connect-page-effect">Connect</button>
+        <button type="button" id="retry-page" hidden title="Start the extension on this tab again" aria-describedby="page-label">Retry</button>
+    </div>
+    <div id="page-result" role="status" tabindex="-1" hidden></div>
+    <div id="error-out" role="alert" hidden></div>
+</main>
+    <script type="text/javascript" src="popup.js"></script>
+</body>
+</html>

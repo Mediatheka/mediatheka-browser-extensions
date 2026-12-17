@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Button states</title>
+<style>
+	/* Stand-in for YouTube's page: only enough of its look to judge the buttons against. */
+	html { font-family: Roboto, Arial, sans-serif; background: #fff; color: #0f0f0f; }
+	html[dark] { background: #0f0f0f; color: #f1f1f1; }
+	body { margin: 0; padding: 12px 16px; }
+	.row { display: flex; align-items: center; min-height: 56px; }
+	.what { width: 300px; font-size: 12px; opacity: .7; padding-right: 12px; box-sizing: border-box; }
+	.avatar { width: 40px; height: 40px; border-radius: 50%; background: #8884; margin-right: 12px; flex: none; }
+	.owner { font-size: 16px; font-weight: 500; margin-right: 16px; line-height: 1.2; white-space: nowrap; }
+	.owner small { display: block; font-size: 12px; font-weight: 400; opacity: .7; }
+	.yt { height: 40px; padding: 0 16px; border: 0; border-radius: 20px; font: 500 14px/40px Roboto, Arial, sans-serif; background: #0f0f0f; color: #fff; }
+	html[dark] .yt { background: #f1f1f1; color: #0f0f0f; }
+</style>
+</head>
+<body>
+<script>
+	const params = new URLSearchParams(location.search);
+	if (params.get('theme') === 'dark') document.documentElement.setAttribute('dark', '');
+	// One pretend server state: a = administrator, u = user; then what the server has.
+	const A = { admin: true }, U = { admin: false };
+	const lacks = {}, onServer = { indexed: true };
+	const state = (...parts) => Object.assign({ admin: false, indexed: false, subscribed: false, followed: false, requested: false, video: 'absent', reach: 'ok' }, ...parts);
+	const sets = {
+		one: {
+			servers: ['Home'],
+			rows: [
+				['Administrator · server lacks the channel', [state(A, lacks)]],
+				['Administrator · just subscribed, video queued', [state(A, onServer, { subscribed: true, followed: true, video: 'queued' })]],
+				['Administrator · subscribed, unfollowed, video held', [state(A, onServer, { subscribed: true, video: 'held' })]],
+				['Administrator · unsubscribed again, still following', [state(A, onServer, { followed: true })]],
+				['User · server lacks the channel', [state(U, lacks)]],
+				['User · request sent', [state(U, lacks, { requested: true })]],
+				['User · channel on server', [state(U, onServer)]],
+				['User · following, video held', [state(U, onServer, { followed: true, video: 'held' })]],
+				['Audiobooks disabled', [state(A, onServer, { books: false })]],
+				['Signed out', [state(A, { reach: 'signedout' })]],
+				['Server does not answer', [state(A, { reach: 'offline' })]],
+			],
+		},
+		several: {
+			servers: ['Home', 'Test', 'archive.example.com'],
+			rows: [
+				['Administrator on all · nothing yet', [state(A), state(A), state(A)]],
+				['Administrator on all · subscribed on Home, video held there and queued on Test', [state(A, onServer, { subscribed: true, followed: true, video: 'held' }), state(A, { video: 'queued' }), state(A)]],
+				['Administrator on Home only · channel on all, following two', [state(A, onServer, { followed: true }), state(U, onServer, { followed: true }), state(U, onServer)]],
+				['User on all · no server has the channel', [state(U), state(U), state(U)]],
+				['User on all · following everywhere, video held on one', [state(U, onServer, { followed: true, video: 'held' }), state(U, onServer, { followed: true }), state(U, onServer, { followed: true })]],
+				['One server signed out', [state(A, onServer, { subscribed: true, followed: true }), state(A, { reach: 'signedout' }), state(A)]],
+				['No server answers', [state(A, { reach: 'offline' }), state(A, { reach: 'offline' }), state(A, { reach: 'offline' })]],
+			],
+		},
+		menu: {
+			servers: ['Home', 'Test', 'archive.example.com', 'Parents', 'A label of forty characters, the maximum', 'Signed out', 'Offline'],
+			rows: [
+				['Menu open', [
+					state(A, onServer, { subscribed: true, followed: true, video: 'held' }),
+					state(A, onServer, { video: 'queued' }),
+					state(A),
+					state(U, lacks, { requested: true }),
+					state(U, lacks),
+					state(A, { reach: 'signedout' }),
+					state(A, { reach: 'offline' }),
+				]],
+			],
+		},
+	};
+	const set = sets[params.get('set') || 'one'];
+	const servers = set.servers.map((name, index) => ({ id: 's' + index, name, active: index === 0 }));
+	const errors = { signedout: 'Sign in again', offline: 'Could not connect to server' };
+	function answer(message) {
+		if (message.type === 'serverNames') return { success: true, value: servers };
+		if (message.type === 'shownState' || message.type === 'rememberState' || message.type === 'openSettings') return { success: true, value: null };
+		const index = Number((message.server || 's0').slice(1));
+		const row = Number((message.channelHandle || message.videoId || message.url || '').replace(/\D/g, ''));
+		const s = set.rows[row][1][index];
+		if (errors[s.reach]) return { success: false, value: { message: errors[s.reach] } };
+		const binding = { id: 's' + index, generation: 1, mode: 'session', baseUrl: 'https://s' + index + '.example.com/', accountId: s.admin ? 1 : 2 };
+		switch (message.type) {
+			case 'getChannel': return { success: true, value: { binding, can_manage_app: s.admin, channel_subscribed: s.subscribed, channel_missing: !s.indexed, request_pending: s.requested && !s.indexed, channel_followed: s.followed } };
+			case 'getVideo': return { success: true, value: { binding, can_manage_app: s.admin, queued: s.video === 'queued', link: s.video === 'held' ? 'https://example.com/video/' + message.videoId : undefined } };
+			case 'getAudiobook': return { success: true, value: { binding, can_manage_app: s.admin, enabled: s.books !== false, link: s.admin && s.books !== false ? 'https://example.com/audiobooks/?add=' + encodeURIComponent(message.url) : null } };
+			// The overview answers actions too, so a click shows the next state.
+			case 'adminSubscribe': Object.assign(s, { subscribed: true, indexed: true, followed: true }); break;
+			case 'adminUnsubscribe': s.subscribed = false; break;
+			case 'follow': s.followed = true; break;
+			case 'unfollow': s.followed = false; break;
+			case 'request': s.requested = true; return { success: true, value: { result: 'created' } };
+			case 'download': s.video = 'queued'; break;
+		}
+		return { success: true, value: {} };
+	}
+	window.chrome = window.browser = {
+		runtime: { sendMessage: async message => answer(message) },
+		storage: { onChanged: { addListener() {} } },
+	};
+</script>
+<script src="../extension/script.js"></script>
+<script>
+	// Everything below calls the extension's own functions; nothing here draws a button itself.
+	// Each row pretends to be its own video page.
+	stale = () => false;
+	const pillsOf = [];
+	set.rows.forEach(([what], row) => {
+		const line = document.createElement('div');
+		line.className = 'row';
+		line.innerHTML = '<span class="what"></span><span class="avatar"></span><span class="owner">Channel name<small>1.2M subscribers</small></span><button class="yt">Subscribe</button>';
+		line.firstChild.textContent = what;
+		const made = {};
+		for (const kind of ['follow', 'subscribe']) {
+			const box = buildChannelButtonDiv();
+			made[kind] = buildPill(kind, '@row' + row, '');
+			box.append(made[kind]);
+			line.append(box);
+		}
+		const video = buildVideoButton(String(row).padStart(11, '0'));
+		made.video = video.querySelector('button');
+		line.append(video);
+		const audiobook = buildAudiobookButton('https://www.youtube.com/watch?v=' + String(row).padStart(11, '0'));
+		made.audiobook = audiobook.querySelector('button');
+		line.append(audiobook);
+		document.body.append(line);
+		pillsOf.push(made);
+	});
+	refreshServers();
+	const menu = params.get('menu');
+	if (menu) {
+		const open = () => (serverList ? openServerMenu(pillsOf[0][menu], serverList) : setTimeout(open, 50));
+		setTimeout(open, 150);
+	}
+</script>
+</body>
+</html>

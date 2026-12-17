@@ -1,0 +1,23 @@
+{
+  "name": "mediatheka-browser-extensions",
+  "description": "Archive YouTube videos and follow channels with Mediatheka.",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "scripts": {
+    "lint": "eslint 'extension/**/*.js'",
+    "format": "prettier --write 'extension/**/*.js'"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.4.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.6.0",
+    "prettier": "^3.8.3",
+    "web-ext": "10.8.0"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "arrowParens": "avoid",
+    "printWidth": 100
+  }
+}

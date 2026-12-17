@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mediatheka | Settings</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="settings">
+<main class="container">
+    <header class="row">
+        <a id="server-url" target="_blank" rel="noopener noreferrer"><img src="images/archivar-48.png" alt="">Mediatheka</a>
+        <span id="version" class="muted"></span>
+    </header>
+    <div class="row">
+        <select id="server" aria-label="Server"></select>
+        <button type="button" id="add-server" class="icon" title="Add server" aria-label="Add server">+</button>
+    </div>
+    <div class="row">
+        <span id="account-status" class="grow" aria-live="polite">Not connected</span>
+        <span id="account-role" class="muted"></span>
+        <button type="button" id="status-icon" class="icon" title="Check connection" aria-label="Check connection. Not checked"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path class="check" d="m8 12 3 3 5-6"/><path class="cross" d="m9 9 6 6m0-6-6 6"/></svg></button>
+    </div>
+    <div id="error-out" role="alert" hidden></div>
+    <section id="diagnostics" hidden>
+        <button type="button" class="secondary" id="diagnose">Diagnose sign-in</button>
+        <p class="muted small">Compare Safari’s background and server tab access. Only status codes and labels go to this Mac’s local log.</p>
+        <p id="diagnosis" role="status"></p>
+    </section>
+    <section id="connection">
+        <h2>Connection</h2>
+        <form class="login-form">
+            <label for="server-label">Label</label>
+            <input type="text" id="server-label" name="label" maxlength="40" placeholder="Optional">
+            <label for="full-url">Server URL</label>
+            <input type="url" id="full-url" name="url" placeholder="https://mediatheka.example.com">
+        </form>
+        <div class="row end">
+            <button type="button" id="remove-server" class="destructive">Remove server</button>
+            <button type="button" id="save-login" class="primary">Save</button>
+        </div>
+    </section>
+    <div id="session-actions" class="row">
+        <button type="button" id="open-login" title="Open the Mediatheka sign-in">Sign in</button>
+        <button type="button" id="logout-session" hidden title="Sign out of Mediatheka">Sign out</button>
+    </div>
+    <section id="cookies" hidden>
+        <div class="row">
+            <span class="grow">YouTube cookies <span id="sendCookiesStatus" class="muted"></span></span>
+            <button type="button" id="sendCookies" title="Send YouTube cookies to this server now">Send</button>
+        </div>
+        <div class="row" id="automatic-sync">
+            <label title="Send renewed YouTube cookies to this server automatically"><input type="checkbox" id="cookieSync"> Automatic cookie sync</label>
+            <span id="cookieSyncStatus" class="muted" aria-live="polite"></span>
+        </div>
+        <p class="muted small">YouTube cookies grant access to your YouTube account. Send them only to <span id="cookie-destination">servers</span> you trust.<span id="http-warning" hidden> This server uses unencrypted HTTP.</span></p>
+    </section>
+    <details id="requests">
+        <summary>My channel requests</summary>
+        <ul id="request-results"></ul>
+    </details>
+    <footer class="small"><a href="https://github.com/Mediatheka/Mediatheka/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></footer>
+</main>
+    <script type="text/javascript" src="settings.js"></script>
+</body>
+</html>
